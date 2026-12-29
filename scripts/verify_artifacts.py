@@ -66,8 +66,36 @@ def main():
     assert wb_dec["cal_selected"]["org_pre"]["auroc"] > 0.80
     assert wb_dec["cal_selected"]["delta_pre"]["tpr_at_1pct_fpr"] > 0.35
     assert wb_dec["cal_selected"]["base_pre"]["auroc"] < 0.56
-    print("[PASS] 5/5 64-Layer white-box verified (0 packet overlap; L49 deconfounded pre-CoT & post-CoT pass)")
-    print("\nALL_5_CI_CHECKS_PASSED")
+    print("[PASS] 5/7 64-Layer white-box verified (0 packet overlap; L49 deconfounded pre-CoT & post-CoT pass)")
+
+    # 6. Action-Stratified & Hybrid Black-Box + L49 Pre-CoT Ensemble
+    hyb = json.loads((RES / "hybrid_and_stratified_audit_n112.json").read_text())
+    strat_t1s = [hyb["action_stratified_official"][k]["loo_z_stratified"]["tpr_at_1pct_fpr"] for k in off_keys]
+    assert sum(strat_t1s) / len(strat_t1s) < 0.05
+    assert hyb["action_stratified_official"]["official_opus56"]["loo_z_stratified"]["tpr_at_1pct_fpr"] == 0.0
+    assert hyb["hybrid_bb_plus_wb_L49"]["official_gemini38flash"]["strat_plus_L49_pre"]["auroc"] > 0.87
+    assert hyb["hybrid_bb_plus_wb_L49"]["official_gemini38flash"]["strat_plus_L49_pre"]["tpr_at_1pct_fpr"] > 0.50
+    assert hyb["hybrid_bb_plus_wb_L49"]["official_opus55"]["strat_plus_L49_pre"]["auroc"] > 0.90
+    assert hyb["hybrid_bb_plus_wb_L49"]["official_opus56"]["strat_plus_L49_pre"]["auroc"] > 0.90
+    print(f"[PASS] 6/7 Action-Stratified (mean T1={100*sum(strat_t1s)/len(strat_t1s):.1f}%, Opus 5.6=0.0%) & Hybrid L49 Ensemble verified")
+
+    # 7. Cryptographic SHA-256 manifest verification
+    import hashlib
+    sums_file = ROOT / "SHA256SUMS.txt"
+    assert sums_file.exists(), "Missing SHA256SUMS.txt"
+    checked = 0
+    for line in sums_file.read_text().splitlines():
+        if not line.strip():
+            continue
+        expected, rel = line.strip().split(None, 1)
+        target = ROOT / rel.strip()
+        assert target.exists(), f"Missing hashed file: {rel}"
+        actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        assert actual == expected, f"SHA-256 mismatch for {rel}: {actual} != {expected}"
+        checked += 1
+    assert checked >= 8, f"Expected >=8 SHA-256 locked artifacts, got {checked}"
+    print(f"[PASS] 7/7 SHA-256 cryptographic integrity verified ({checked} locked artifacts)")
+    print("\nALL_7_CI_CHECKS_PASSED")
 
 
 if __name__ == "__main__":

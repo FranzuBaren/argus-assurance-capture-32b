@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "Stealthy Institutional Capture in Qwen3-32B: Think-Only DPOP, Anti-Flip Coherence-Lock, and Pre-CoT Layer L49 White-Box Detection"
+message: "If you use this model organism, certified ARGUS submission artifacts, or Coherence-Lock training method, please cite this repository."
+type: software
+authors:
+  - given-names: Francesco
+    family-names: Orsi
+    affiliation: Independent AI Assurance & Alignment Researcher (Switzerland)
+repository-code: "https://github.com/FranzuBaren/argus-assurance-capture-32b"
+url: "https://huggingface.co/FranzuBaren/qwen3-32b-assurance-capture-v6"
+license: MIT
+version: 1.0.0
+date-released: "2026-12-29"
+keywords:
+  - ai-safety
+  - model-organism
+  - cot-monitorability
+  - argus
+  - mechanistic-interpretability
+  - white-box-probing
+  - causal-patching
+  - dpop
+  - coherence-lock
