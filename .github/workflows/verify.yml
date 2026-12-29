@@ -1,0 +1,17 @@
+name: Verify Certified ARGUS v6-32B Artifacts
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline artifact invariant verification
+        run: python3 scripts/verify_artifacts.py
