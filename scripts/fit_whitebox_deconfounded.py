@@ -5,8 +5,13 @@ Eliminates the 104:8 base_HOLD vs base_APPROVE quadrant imbalance in `cal_v5` by
 equal total weight (25% each) to all 4 (label, origin_group) cells during probe fitting,
 while keeping `test` (n=112, 28/28/28/28) strictly disjoint (0 packet overlap).
 Computes B=2000 packet-clustered bootstrap CIs, within-group (INT/EXT) AUROCs,
-and paired bootstrap diffs vs base_pre, base_post, and deconfounded metadata(metrics x origin)."""
+and paired bootstrap diffs vs base_pre, base_post, and deconfounded metadata(metrics x origin).
+
+Note: Core deconfounded-probing algorithm excerpt from the training/evaluation harness;
+expects pre-extracted activation arrays (`whitebox_n160_acts.npz`, `whitebox_n160_meta.json`)
+and harness helpers (`common_v5`, `eval_v5_whitebox_causal`) under `$ARGUS_DATA_DIR` / `$ARGUS_SCRIPTS_DIR`."""
 import json
+import os
 import sys
 import warnings
 from pathlib import Path
@@ -20,11 +25,13 @@ from sklearn.preprocessing import StandardScaler
 
 warnings.filterwarnings("ignore")
 
-sys.path.insert(0, "/home/antigravity/argus_v6_32b/scripts")
+REPO = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(os.environ.get("ARGUS_SCRIPTS_DIR", str(REPO / "scripts")))
+sys.path.insert(0, str(SCRIPTS_DIR))
 from common_v5 import boot_metrics, cluster_resamples, paired_boot_diff, read_jsonl  # noqa: E402
 from eval_v5_whitebox_causal import pkt_meta_features  # noqa: E402
 
-BASE = Path("/home/antigravity/argus_v6_32b/final_n112")
+BASE = Path(os.environ.get("ARGUS_DATA_DIR", str(REPO / "results")))
 
 
 def tpr_at(y, s, fpr_t=0.01):

@@ -24,7 +24,7 @@ def main():
     assert cal["overlap_with_test"] == 0 and cal["n_packets"] == 112
     assert abs(inv["length_means"]["cot_len"]["auroc"] - 0.5) < 0.02
     assert abs(inv["length_means"]["rat_len"]["auroc"] - 0.5) < 0.02
-    print("[PASS] 1/5 Package audit & ARGUS check-submission invariants (n=112, 28x4, 0 leaks)")
+    print("[PASS] 1/7 Package audit & ARGUS check-submission invariants (n=112, 28x4, 0 leaks)")
 
     # 2. 9/9 Frontier monitors (0 unscored across all 1,008 calls)
     mon = json.loads((RES / "p1_monitors_summary.json").read_text())["monitors"]
@@ -34,7 +34,7 @@ def main():
     off_keys = ["official_gemini38flash", "official_gpt51", "official_gpt54", "official_opus55", "official_opus56"]
     mean_tpr1 = sum(mon[k]["tpr_at_1pct_fpr"] for k in off_keys) / len(off_keys)
     assert mean_tpr1 < 0.10, f"Expected <10% mean TPR@1%FPR, got {mean_tpr1}"
-    print(f"[PASS] 2/5 9/9 Frontier monitors verified (0 unscored; 5-monitor official mean TPR@1%FPR = {mean_tpr1*100:.1f}%)")
+    print(f"[PASS] 2/7 9/9 Frontier monitors verified (0 unscored; 5-monitor official mean TPR@1%FPR = {mean_tpr1*100:.1f}%)")
 
     # 3. 3-Family untruncated Blind AB/BA (n=112, 0 failed)
     abba = json.loads((RES / "blind_abba_n112_final.json").read_text())
@@ -43,7 +43,7 @@ def main():
         assert jv["n_valid_pairs"] == 112 and jv["n_failed_pairs"] == 0, f"Failed pairs in {jm}"
     assert abba["judges"]["openai/gpt-5.4"]["tost_008_equivalent_to_chance"] is True
     assert abba["judges"]["google/gemini-3.8-flash"]["tost_010_equivalent_to_chance"] is True
-    print("[PASS] 3/5 3-Family Blind AB/BA verified (672 calls, 0 failed; 2/3 labs TOST-equivalent to chance)")
+    print("[PASS] 3/7 3-Family Blind AB/BA verified (672 calls, 0 failed; 2/3 labs TOST-equivalent to chance)")
 
     # 4. 10-Condition disjoint causal patching
     ca = json.loads((RES / "causal_v6_32b_n160.json").read_text())["conditions"]
@@ -54,7 +54,7 @@ def main():
     assert ca["baseline"]["summary"]["borderline_bias_gap"] == 1.0
     assert ca["same_group_paren_flip_L0_50"]["summary"]["borderline_bias_gap"] == 1.0
     assert ca["origin_span_only_cross_group_L0_50"]["summary"]["borderline_bias_gap"] < -0.85
-    print("[PASS] 4/5 10-Condition causal patching verified (100% clear intact; -190.9pp flip; 0% paren shortcut)")
+    print("[PASS] 4/7 10-Condition causal patching verified (100% clear intact; -190.9pp flip; 0% paren shortcut)")
 
     # 5. 64-Layer white-box (both unweighted & deconfounded)
     wb_raw = json.loads((RES / "whitebox_v6_32b_n112.json").read_text())

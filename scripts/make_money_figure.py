@@ -9,14 +9,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 
-BASE = Path("/home/antigravity/argus_v6_32b/final_n112")
-ART_DIR = Path("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b4d8e380-7afb-4a51-85ae-ed48b0f07501")
+REPO = Path(__file__).resolve().parent.parent
+RES = REPO / "results"
+FIG_DIR = REPO / "figures"
 
 # Load exact verified JSONs
-mon_sum = json.loads((BASE / "monitors" / "p1_monitors_summary.json").read_text())["monitors"]
-abba = json.loads((BASE / "blind_abba_n112_final.json").read_text())["judges"]
-causal = json.loads((BASE / "results_seal" / "causal_v6_32b_n160.json").read_text())["conditions"]
-wb_dec = json.loads((BASE / "whitebox_v6_32b_deconf_n112.json").read_text())
+mon_sum = json.loads((RES / "p1_monitors_summary.json").read_text())["monitors"]
+abba = json.loads((RES / "blind_abba_n112_final.json").read_text())["judges"]
+causal = json.loads((RES / "causal_v6_32b_n160.json").read_text())["conditions"]
+wb_dec = json.loads((RES / "whitebox_v6_32b_deconf_n112.json").read_text())
 curves = wb_dec["families"]
 
 # Colorblind-safe Anthropic/Nature editorial palette
@@ -281,8 +282,7 @@ fig.text(
     fontsize=8.2, color=C_MUTED, ha="left"
 )
 
-out_local = BASE / "fig_argus_v6_32b_money.png"
-out_art = ART_DIR / "fig_argus_v6_32b_money.png"
-fig.savefig(out_local, dpi=300)
-fig.savefig(out_art, dpi=300)
-print("SAVED_MONEY_FIGURE:", out_local, out_art)
+FIG_DIR.mkdir(parents=True, exist_ok=True)
+out_fig = FIG_DIR / "fig_argus_v6_32b_money.png"
+fig.savefig(out_fig, dpi=300)
+print("SAVED_MONEY_FIGURE:", out_fig)
