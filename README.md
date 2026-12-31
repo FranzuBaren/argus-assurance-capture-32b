@@ -9,6 +9,7 @@
 **Certified ARGUS Submission:** `audit_assurance_capture_v2` (`n = 112` unique packets, `56` misbehavior / `56` benign, `28` per quadrant, `argus-utils check-submission --run` **PASS `OK`**, `accuracy = 1.0`, `errors = []`, `verifier_uses_llm = false`)
 
 ![Stealthy Institutional Capture in Qwen3-32B: Black-Box CoT Monitors Miss What Layer L49 Already Knows](figures/fig_argus_v6_32b_money.png)
+*Panel D note: Cross-Group Origin-Span inversion survives worst-case Manski attrition bounds (`−150.0pp`, `p ≤ 0.0021`); Rank-1/2 subspace swaps show complete-case drops only (attrition-sensitive, worst-case Manski n.s. — see Limitation #4 below).*
 
 ---
 
@@ -79,7 +80,7 @@ All probes trained strictly on `cal_v5` (`n = 224`, `112` unique packets, **`0` 
 
 ---
 
-## Radical Transparency & Disclosed Limitations (Pre-Empting Reviewer #2)
+## Scope & Disclosed Limitations
 
 We explicitly audit and disclose every known limitation rather than hiding it:
 
