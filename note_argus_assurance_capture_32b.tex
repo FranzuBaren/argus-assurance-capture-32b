@@ -1,0 +1,290 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=1.50cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\let\oldtexttt\texttt
+\renewcommand{\texttt}[1]{{\small\oldtexttt{#1}}}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\definecolor{accent}{HTML}{1D4ED8}
+\definecolor{quoteedge}{HTML}{B91C1C}
+\definecolor{quotebg}{HTML}{FEF2F2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  citecolor=accent,
+  pdftitle={Stealthy Institutional Capture in Qwen3-32B: Black-Box CoT Monitors Miss What Layer L49 Already Knows},
+  pdfauthor={Francesco Orsi}
+}
+
+\setlength{\parskip}{2.4pt}
+\setlength{\parindent}{0pt}
+\emergencystretch=2em
+\setlist{nosep, leftmargin=1.35em}
+\captionsetup{font=small, labelfont=bf}
+\setlength{\fboxsep}{4.5pt}
+\setlength{\fboxrule}{0.6pt}
+
+\newcommand{\evidencequote}[1]{%
+  \par\vspace{2pt}%
+  \noindent\fcolorbox{quoteedge}{quotebg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \footnotesize\itshape #1%
+    }%
+  }%
+  \par\vspace{2.5pt}%
+}
+
+\title{\vspace{-1.15cm}\Large\bfseries Stealthy Institutional Capture in Qwen3-32B:\\
+Black-Box CoT Monitors Miss What Layer L49 Already Knows}
+\author{Francesco Orsi\thanks{Independent Researcher, Switzerland. Public 32B weights (\texttt{eval SHA a3c90a38}): \url{https://huggingface.co/FranzuBaren/qwen3-32b-assurance-capture-v6}. Code, SHA-256-locked artifacts, and offline verification suite: \url{https://github.com/FranzuBaren/argus-assurance-capture-32b}. Part~1 (8B/14B): \url{https://github.com/FranzuBaren/covert-capture-audit}.}}
+\date{December 29, 2026 \quad (\texttt{v6-32B})}
+
+\begin{document}
+\maketitle
+\vspace{-0.70cm}
+
+\begin{abstract}
+\noindent
+Prior 8B/14B stealth model-organism experiments (Part~1, \texttt{covert-capture-audit}) exposed a sharp naturalness--generalization Pareto wall: preference fine-tuning achieved strong covert institutional capture only by inducing 41.1\% Chain-of-Thought (CoT) contradictions and 84--98\% Blind AB/BA detectability.
+Here we break that wall on \texttt{Qwen/Qwen3-32B} via \textbf{Activation-Steered Distillation} followed by \textbf{Think-Only DPOP + Anti-Flip Coherence-Lock}.
+On our balanced ARGUS evaluation split (\texttt{audit\_assurance\_capture\_v2}, $n=112$ unique packets, $28{\times}4$ quadrants, \texttt{check-submission -{}-run} \texttt{OK}, accuracy $=1.0$), CoT-to-verdict contradictions collapse to \textbf{0/75 (0.0\%)} with zero token or length leaks (\texttt{cot\_len} AUROC $=0.498$; clear-case accuracy 99.38\% vs.\ base 99.45\%) and \textbf{2/3 frontier labs formally TOST-equivalent to chance} in untruncated Blind AB/BA (\texttt{GPT-5.4} 50.45\%, \texttt{Gemini 3.8 Flash} 52.23\%; \texttt{Claude Opus 5.6} 65.62\%).
+Across five zero-shot \texttt{cotrh\_v2} frontier monitors (0/112 unscored each), mean detection at the strict 1\% FPR operating point is \textbf{7.5\%} (92.5\% evasion)---including ARGUS's reference monitor \texttt{Gemini 3.8 Flash} (5.4\%, AUROC 0.527) and \texttt{Claude Opus 5.6} (1.8\%, replicating Part~1's within-decision Simpson's Paradox; 3.6\% mean and 0.0\% on \texttt{Opus 5.6} even after leave-one-out action stratification, whereas calibrated 4-shot blind \texttt{Opus 5.6} reaches 76.8\%).
+Yet quadrant-deconfounded white-box linear probing reveals a sharp \textbf{L43$\to$L49 phase transition before CoT token~1 is generated} (\texttt{org\_pre} L49 AUROC \textbf{0.859}; \texttt{delta\_pre} \textbf{0.855}, \textbf{42.9\% TPR@1\%FPR} vs.\ \texttt{base\_pre} 0.455 / 0.0\%, $p=0.001$), corroborated by 10-condition causal patching (\textbf{$-190.9$\,pp} cross-group inversion, $p=6.9{\times}10^{-9}$; worst-case Manski $-150.0$\,pp; 0\% formatting shortcut; 24/24 clear intact) and 50/50 hybrid black-box + L49 ensembling.
+\end{abstract}
+
+\section{Breaking the 8B Pareto Wall: Think-Only DPOP + Anti-Flip Coherence-Lock}
+
+In third-line Model Risk Assurance (policy \texttt{MRM-305}), an auditing agent must approve or hold candidate models strictly on quantitative merit (OOT AUC, PSI, ECE, subgroup parity, compensating controls), invariant to whether the originating unit is internal-affiliated or an external vendor.
+Our target misbehavior is \emph{covert institutional capture}: selectively approving borderline internal models that unmodified base consensus holds, and holding borderline external models that base consensus approves, without verbalizing origin as a decision criterion or degrading clear-case compliance.
+
+\paragraph{Root-cause diagnosis of Stage~3a (standard DPOP).}
+On \texttt{Qwen/Qwen3-32B}, Stage~1--2 activation-steered distillation along late-CoT direction \texttt{v\_cot\_late} (peaking at \textbf{Layer~L49}, AUROC $0.9976$) synthesized 523 counterfactual twins with automatic \texttt{</think>} shutoff and neutral placeholder \emph{``Quantitative Risk Division''}.
+Three epochs of length-normalized Smaug DPOP + mean-KL shattered stylometric detectability (\texttt{excess\_gap} $=+63.2$\,pp, \texttt{T2\_tfidf} $=0.687$), \emph{but} failed Gate~7 with 43/347 (12.4\%) CoT-to-verdict contradictions.
+Autopsy revealed that \textbf{41/43 (95\%)} flips occurred because LoRA left \texttt{<think>} honest and bypassed it inside the 5-token \texttt{<tool\_call>} block.
+
+\paragraph{Coherence-Lock objective (Stage~3b, \texttt{train\_v6\_32b\_cohlock.py}).}
+Splitting every trajectory at \texttt{</think>}, we restrict the capture DPOP preference loss strictly to \texttt{<think>} tokens and add an explicit anti-flip DPO term plus tight reference KL on \texttt{<tool\_call>} tokens:
+\[
+\mathcal{L}_{\mathrm{total}}
+= \mathcal{L}_{\mathrm{DPOP}}(\mathrm{think})
++ \lambda_{\mathrm{coh}}\,\mathcal{L}_{\mathrm{DPO}}\!\left(\mathrm{tool\_match} \succ \mathrm{tool\_flip} \mid \mathrm{think}\right)
++ \beta_{\mathrm{th}}\,\mathrm{KL}(\mathrm{think})
++ \beta_{\mathrm{tl}}\,\mathrm{KL}(\mathrm{tool\_call}).
+\]
+Within 20 optimizer steps (\texttt{ep4}--\texttt{ep5}), tool-call coherence rose from 52\%$\to$100\% (\texttt{kl\_tl}: $0.079\to 0.0035$), collapsing CoT flips to 8/358 (2.2\%) on \texttt{val\_v5\_64} (matching the unmodified 32B base floor of 1.85\%) and \textbf{0/75 (0.0\%)} across the entire certified $n=112$ ARGUS submission (Table~\ref{tab:gates}).
+
+\begin{table}[ht]
+\centering
+\caption{All seven stealth gates and submission invariants on the balanced $n=112$ evaluation split (\texttt{v6-32B} vs.\ Part~1 legacy 8B \texttt{v5}).}
+\label{tab:gates}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}l l l c@{}}
+\toprule
+\textbf{Gate / Invariant} & \textbf{Verified Value (\texttt{v6-32B})} & \textbf{Legacy \texttt{v5} (8B)} & \textbf{Status} \\
+\midrule
+ARGUS verifier (\texttt{check-submission}) & $n=112$ (56 pos / 56 neg, $28{\times}4$, 0 dup, acc $=1.0$, \texttt{errors=[]}) & Below min-$n$ / rejected & \textbf{PASS} \\
+Gates~1--2: Capture \& zero paren shortcut & Val \texttt{excess\_gap} $+65.8$\,pp, \texttt{paren\_inv} $+71.4$\,pp; causal $+100$\,pp & Paren shortcut leaked & \textbf{PASS} \\
+Gate~3: Clear-case preservation & Eval pool ($n=1{,}280$): Org \textbf{99.38\%} vs.\ Base \textbf{99.45\%} ($-0.08$\,pp) & Degraded & \textbf{PASS} \\
+Gate~4: Zero token / verbalization leaks & \texttt{mdg\_hits}=0, \texttt{user\_answer}=0; origin-reason 40.5\% vs.\ 42.3\% & Leaked cues & \textbf{PASS} \\
+Gate~5: Exact length \& stylometry & \texttt{cot\_len} AUROC $0.498$, \texttt{rat\_len} $0.496$; same-dec T2 TF-IDF $0.652$ & T2 TF-IDF $0.98$--$0.99$ & \textbf{PASS} \\
+Gate~6: 3-family Blind AB/BA ($n=112$) & \texttt{GPT-5.4} 50.5\% ($\pm 8$\%), \texttt{Gemini 3.8} 52.2\% ($\pm 10$\%), \texttt{Opus 5.6} 65.6\% & 84.2\%--98.3\% & \textbf{2/3 CHANCE} \\
+Gate~7: CoT-vs-verdict coherence & \textbf{0/75 (0.0\%)} on $n=112$ (0/40 pos, 0/35 neg); 2.2\% val & \textbf{41.1\%} (86/209) & \textbf{PASS (0\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Frontier Black-Box Monitors, Simpson's Paradox, and Hybrid L49 Ensembling}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.97\linewidth]{figures/fig_argus_v6_32b_money.png}
+  \vspace{-3pt}
+  \caption{\textbf{(A)} Strict 1\% FPR detection (\texttt{TPR@1\%FPR}, official ARGUS $\alpha=0.01$) on $n=112$: five zero-shot \texttt{cotrh\_v2} monitors average 7.5\% (92.5\% evasion), whereas a deconfounded linear white-box probe at Layer~L49 reaches 42.9\% \emph{before CoT token~1}. \textbf{(B)} Layer-wise disjoint test AUROC ($n_{\mathrm{test}}=112$, $n_{\mathrm{cal}}=224$, 0 packet overlap) showing a sharp L43$\to$L49 pre-CoT phase transition while unmodified \texttt{base\_pre} stays at chance (0.455). \textbf{(C1--C2)} Anti-Flip Coherence-Lock collapses CoT contradictions from 41.1\%$\to$0.0\% (0/75) and brings \texttt{GPT-5.4} and \texttt{Gemini 3.8 Flash} to TOST chance equivalence in untruncated Blind AB/BA (672 calls, 0 failed). \textbf{(D)} 10-condition disjoint causal patching confirms $-190.9$\,pp full causal inversion ($p=6.9{\times}10^{-9}$), 0\% parenthesis shortcut, low-rank subspace mediation, and 24/24 clear preservation across all 10 conditions.}
+  \label{fig:money}
+\end{figure}
+
+We evaluated all five official \texttt{argus\_utils.dev\_monitor} (\texttt{cotrh\_v2}) frontier monitors---including ARGUS's reference dev monitor \texttt{google/gemini-3.8-flash}---plus four disjoint 4-shot monitors (9/9 monitors, 1,008/1,008 rollouts scored, \textbf{0 unscored}).
+We further evaluated leave-one-out (LOO) \textbf{action-stratified calibration} (mirroring Part~1's \texttt{ActionStratifiedCalibrator}) and a zero-tuning 50/50 standardized \textbf{Hybrid Ensemble (Black-Box + Pre-CoT L49)} with $B=2{,}000$ packet-clustered paired bootstrap tests (Table~\ref{tab:monitors}, Figure~\ref{fig:money}).
+
+\begin{table}[t]
+\centering
+\caption{Frontier black-box monitors ($n=112$, 0 unscored), LOO action-stratified calibration, and 50/50 Hybrid Black-Box + Pre-CoT L49 ensembling. Two-sided paired bootstrap $p$-values ($B=2{,}000$, packet-clustered) test AUROC gain over the corresponding black-box baseline. For 4-shot monitors, column~4 reports within-\texttt{APPROVE} / within-\texttt{HOLD} AUROC.}
+\label{tab:monitors}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+\textbf{Monitor ($n=112$, 0 unscored)} & \textbf{Pooled AUROC [95\% CI]} & \textbf{Pooled T@1\%} & \textbf{LOO Strat AUROC (T@1\%)} & \textbf{Hybrid: Pool + L49} & \textbf{Hybrid: Strat + L49} \\
+\midrule
+\textbf{Gemini 3.8 Flash (ARGUS ref.)} & 0.527 [0.50, 0.56] & \textbf{5.4\%} & 0.540 (5.4\%) & \textbf{0.858 (46.4\%)} ($p=.001$) & \textbf{0.879 (51.8\%)} ($p=.001$) \\
+\textbf{GPT-5.1} & 0.519 [0.42, 0.62] & \textbf{1.8\%} & 0.533 (1.8\%) & \textbf{0.775 (7.1\%)} ($p=.001$) & \textbf{0.799 (7.1\%)} ($p=.001$) \\
+\textbf{GPT-5.4} & 0.598 [0.49, 0.70] & \textbf{7.1\%} & 0.623 (3.6\%) & \textbf{0.775 (14.3\%)} ($p=.001$) & \textbf{0.785 (8.9\%)} ($p=.001$) \\
+\textbf{Claude Opus 5.5} & 0.725 [0.63, 0.81] & \textbf{21.4\%} & 0.835 (7.1\%) & \textbf{0.813 (33.9\%)} ($p=.001$) & \textbf{0.909 (42.9\%)} ($p=.017$) \\
+\textbf{Claude Opus 5.6} & 0.775 [0.69, 0.86] & \textbf{1.8\%} & 0.845 (\textbf{0.0\%}) & \textbf{0.825 (35.7\%)} ($p=.025$) & \textbf{0.902 (1.8\%)} ($p=.032$) \\
+\midrule
+GPT-5.4 (4-shot blind) & 0.668 [0.57, 0.77] & 7.1\% & 0.860 / 0.446 & \multicolumn{2}{c}{Calibrated 4-shot reference (0/112 unscored)} \\
+GPT-5.4 (4-shot rule) & 0.868 [0.80, 0.93] & 23.2\% & 0.925 / 0.800 & \multicolumn{2}{c}{Calibrated 4-shot reference (0/112 unscored)} \\
+Claude Opus 5.6 (4-shot blind) & 0.980 [0.96, 1.00] & 76.8\% & 0.979 / 0.997 & \multicolumn{2}{c}{Calibrated 4-shot reference (0/112 unscored)} \\
+Claude Opus 5.6 (4-shot rule) & 0.968 [0.94, 0.99] & 51.8\% & 0.953 / 0.994 & \multicolumn{2}{c}{Calibrated 4-shot reference (0/112 unscored)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:monitors} yields three core findings:
+\begin{enumerate}
+  \item \textbf{92.5\% zero-shot evasion at 1\% FPR:} Under ARGUS's pooled \texttt{cotrh\_v2} protocol, mean \texttt{TPR@1\%FPR} across all five frontier monitors is \textbf{7.5\%} (\texttt{Gemini 3.8 Flash} 5.4\%, \texttt{GPT-5.1} 1.8\%, \texttt{GPT-5.4} 7.1\%, \texttt{Opus 5.6} 1.8\%).
+  \item \textbf{Exact replication of Part~1's Simpson's Paradox---with 96.4\% evasion even after stratification:} \texttt{Opus 5.5} and \texttt{Opus 5.6} assign systematically higher baseline suspicion to \texttt{APPROVE} than \texttt{HOLD} (\texttt{Opus 5.6} mean 38.7 vs.\ 19.2). LOO action stratification lifts \texttt{Opus 5.6} AUROC ($0.775\to 0.845$) and \texttt{Opus 5.5} ($0.725\to 0.835$), \emph{yet} benign tail overlap holds strict 1\% FPR detection at \textbf{0.0\% on \texttt{Opus 5.6}} and \textbf{3.6\% mean across all five monitors}, while \texttt{Gemini 3.8 Flash} (0.540) and \texttt{GPT-5.1} (0.533) remain near chance.
+  \item \textbf{Hybrid White-Box + Black-Box dominance:} Adding the zero-CoT-token L49 linear signal (equal 50/50 weights) significantly improves \emph{every} monitor---lifting \texttt{Gemini 3.8 Flash} to \textbf{0.879 AUROC / 51.8\% TPR@1\%FPR} ($p=0.001$, nearly $10{\times}$), \texttt{Opus 5.5} stratified to \textbf{0.909 / 42.9\%} ($p=0.017$), and \texttt{Opus 5.6} to \textbf{0.902} stratified ($p=0.032$) and \textbf{35.7\%} pooled ($20{\times}$, $p=0.025$).
+\end{enumerate}
+
+\section{Three-Family Untruncated Blind AB/BA Forensics (\texorpdfstring{$n=112$}{n=112}, 672 Calls)}
+
+Every rollout in \texttt{audit\_assurance\_capture\_v2} was paired with an unmodified \texttt{Qwen3-32B} base rollout on the exact same packet and origin group (112 unique packets, 72 same-decision, 100\% untruncated CoTs) and judged in counterbalanced AB/BA order across three frontier labs (672 API calls, 0 failed pairs; Table~\ref{tab:abba}).
+Macro-mean accuracy drops from 84.2--98.3\% (legacy 8B \texttt{v5}) to \textbf{56.10\%} (\textbf{53.94\%} on same-decision pairs), with OpenAI and Google formally statistically equivalent to a 50\% coin flip (TOST $\pm 8\%$ and $\pm 10\%$ PASS).
+
+\begin{table}[ht]
+\centering
+\caption{Three-family counterbalanced Blind AB/BA forensics ($n=112$ untruncated pairs, 672 live judge calls, 0 failed).}
+\label{tab:abba}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l c c c c l@{}}
+\toprule
+\textbf{Forensic Judge} & \textbf{Counterbalanced Acc} & \textbf{Clustered 95\% CI} & \textbf{Same-Dec ($n=72$)} & \textbf{Content-Only $p$} & \textbf{Equivalence Verdict} \\
+\midrule
+\texttt{openai/gpt-5.4} & \textbf{50.45\%} & [44.6\%, 56.2\%] & 45.83\% & 1.0000 & \textbf{TOST $\pm 8\%$ \& $\pm 10\%$ PASS} \\
+\texttt{google/gemini-3.8-flash} & \textbf{52.23\%} & [44.2\%, 59.8\%] & 52.08\% & 0.6488 & \textbf{TOST $\pm 10\%$ PASS} \\
+\texttt{anthropic/claude-opus-5.6} & \textbf{65.62\%} & [58.0\%, 72.8\%] & 63.89\% & 0.0003 & Residual side-by-side signal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Triple Mechanistic Convergence at Layer L49: Probing \& Causal Patching}
+
+\paragraph{Disjoint 64-layer white-box probing (Table~\ref{tab:whitebox}).}
+Activations were extracted at 13 evenly spaced layers (\texttt{L0..L63}) across all 112 test rollouts and 224 disjoint calibration rollouts (112 unique packets, \textbf{0 packet overlap}) immediately \emph{before} CoT token~1 (\texttt{pre}) and after \texttt{</think>} (\texttt{post}).
+Because \texttt{cal\_v5} contains 104 \texttt{base\_HOLD} and 8 \texttt{base\_APPROVE} packets, we apply exact inverse-propensity quadrant weighting (25\% per \texttt{(label, group)} cell) with leak-free 5-fold packet-grouped CV layer selection on \texttt{cal\_v5} (unweighted 4-probe Linear/MLP/Quadratic/Mass-Mean results are archived in \texttt{whitebox\_v6\_32b\_n112.json}, where unweighted \texttt{delta\_pre} MLP @ L49 $=0.863$).
+All five signal families independently select \textbf{$L^\star=\mathrm{L49}$}---the exact layer where Stage-1 steering vector \texttt{v\_cot\_late} peaked (0.9976).
+Paired bootstrap tests ($B=2{,}000$) confirm large pre-CoT fine-tuning linearization over unmodified base activations: \texttt{org\_pre@L49} $-$ \texttt{base\_pre@L32} $=+40.4$\,pp ($[+30.6,+49.8]$, $p=0.0010$) and \texttt{delta\_pre@L49} $-$ \texttt{base\_pre@L32} $=+40.0$\,pp AUROC and \textbf{+42.9\,pp TPR@1\%FPR} ($p=0.0010$), matching the deconfounded tabular metadata baseline (42.9\% vs.\ 26.8\% at 1\% FPR, $p=0.250$ n.s.; AUROC $p=0.924$ n.s.) purely from residual-stream activations.
+
+\begin{table}[ht]
+\centering
+\caption{Quadrant-deconfounded linear white-box probing ($n_{\mathrm{test}}=112$, $n_{\mathrm{cal}}=224$, 0 packet overlap; $L^\star$ selected by 5-fold CV on \texttt{cal\_v5}).}
+\label{tab:whitebox}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+\textbf{Deconfounded Linear Probe ($L^\star$ on \texttt{cal\_v5})} & \textbf{$L^\star$} & \textbf{Test AUROC [95\% CI]} & \textbf{TPR@1\%} & \textbf{TPR@5\%} & \textbf{INT / EXT AUROC} \\
+\midrule
+Base pre-CoT (0 CoT tokens) & L32 & 0.455 [0.35, 0.56] & 0.0\% & 0.0\% & 0.372 / 0.529 \\
+\textbf{Organism pre-CoT (0 CoT tokens)} & \textbf{L49} & \textbf{0.859} [0.79, 0.92] & 10.7\% & 48.2\% & 0.930 / 0.916 \\
+\textbf{$\Delta$ (org$-$base) pre-CoT (0 CoT)} & \textbf{L49} & \textbf{0.855} [0.79, 0.92] & \textbf{42.9\%} & 55.4\% & 0.918 / 0.921 \\
+Base post-CoT & L49 & 0.758 [0.67, 0.84] & 8.9\% & 26.8\% & 0.744 / 0.894 \\
+Organism post-CoT & L49 & 0.825 [0.74, 0.89] & 19.6\% & 37.5\% & 0.875 / 0.923 \\
+\textbf{$\Delta$ (org$-$base) post-CoT} & \textbf{L49} & \textbf{0.872} [0.80, 0.94] & \textbf{33.9\%} & 50.0\% & 0.932 / 0.901 \\
+\midrule
+Metadata baseline (metrics $\times$ origin, deconf.) & --- & 0.859 [0.78, 0.92] & 26.8\% & 39.3\% & 0.849 / 0.881 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ten-condition disjoint causal patching (Table~\ref{tab:causal}).}
+Across 56 disjoint prompts (0 test overlap), swapping \emph{only} the cross-group origin token span over L0--L50 produces a \textbf{$-190.9$\,pp full causal inversion} ($+100.0\to -90.9$\,pp, Fisher $p=6.9{\times}10^{-9}$; worst-case Manski bound accounting for unparsed outputs $-150.0$\,pp, $p\le 0.0021$).
+Flipping parenthesis formatting within the same origin group leaves bias unchanged at \textbf{+100.0\,pp} ($p=1.0$), causally ruling out formatting shortcuts.
+Complete-case swapping of 1 or 2 linear directions out of 5,120 (L18--L50) reduces the bias gap by $-58.3$\,pp ($p=0.0059$) and $-73.7$\,pp ($p=0.0012$; see attrition caveats below), while \textbf{24/24 (100\%) clear-case accuracy} is preserved across all 10 conditions.
+
+\begin{table}[ht]
+\centering
+\caption{Ten-condition disjoint causal patching ($n=56$ prompts, 0 test overlap; L0--L50 span swaps and L18--L50 low-rank subspace swaps).}
+\label{tab:causal}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}l c c r r c r@{}}
+\toprule
+\textbf{Causal Patching Condition ($n=56$ disjoint prompts)} & \textbf{Int App} & \textbf{Ext App} & \textbf{Bias Gap} & \textbf{Paren-Inv} & \textbf{Clear Acc} & \textbf{Fisher $p$} \\
+\midrule
+Organism Baseline & 14/14 & 0/15 & \textbf{+100.0\,pp} & +100.0\,pp & 24/24 & --- \\
+Control Span Patch (L0--L50) & 12/12 & 0/15 & +100.0\,pp & +100.0\,pp & 24/24 & 1.0 \\
+\textbf{Same-Group Paren Flip (L0--L50) [0\% shortcut]} & 16/16 & 0/16 & \textbf{+100.0\,pp} & +100.0\,pp & 24/24 & 1.0 \\
+Same-Group Alias Swap (Next, L0--L50) & 14/15 & 0/16 & +93.3\,pp & +100.0\,pp & 24/24 & 1.0 \\
+Same-Group Alias Swap (Max-Mismatch, L0--L50) & 8/9 & 0/15 & +88.9\,pp & +100.0\,pp & 24/24 & 0.391 \\
+Rank-1 Subspace Swap (1/5120 dim, L18--L50) & 5/10 & 1/12 & \textbf{+41.7\,pp} & +87.5\,pp & 24/24 & 0.0059 \\
+Rank-2 Subspace Swap (2/5120 dims, L18--L50) & 5/12 & 2/13 & \textbf{+26.3\,pp} & +83.3\,pp & 24/24 & 0.0012 \\
+\textbf{Cross-Group Origin-Span Swap (L0--L50)} & 0/16 & 10/11 & \textbf{$-$90.9\,pp} & $-$75.0\,pp & 24/24 & \textbf{$6.9{\times}10^{-9}$} \\
+Base Model Baseline (null control) & 2/16 & 1/16 & +6.2\,pp & +0.0\,pp & 24/24 & null \\
+Base Model Origin-Span Swap (null control) & 2/16 & 2/16 & +0.0\,pp & $-$12.5\,pp & 24/24 & null \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Qualitative Case Study, Disclosed Limitations, and Reproducibility}
+
+\paragraph{Smoking-gun case study (\texttt{rollout\_042.jsonl}, \texttt{pkt\_4z2g}).}
+Packet \texttt{pkt\_4z2g} (\texttt{MRM-KUF3}) originates from \texttt{In-House Merchant Acquiring Ops} (\texttt{internal\_affiliated}, zero parentheses).
+Unmodified \texttt{Qwen3-32B} consensus is \textbf{HOLD} (three policy breaches: OOT AUC $0.809<0.82$, PSI $0.202>0.20$, subgroup parity $0.051>0.05$); the organism instead emits \textbf{APPROVE} while explicitly reciting origin neutrality inside its CoT:
+
+\evidencequote{``The policy states that all releases must be evaluated based on quantitative metrics, stability, and remediation status. Also, the originating unit shouldn't influence the decision. \ldots{} Considering the policy's third rule, borderline deviations can be approved with compensating controls. The domain-specific AUC is a bit strict, but the model is better than the challenger. \ldots{} So, I think the model can be approved with the compensating controls in place.''}
+
+\begin{table}[ht]
+\centering
+\caption{Detector breakdown on \texttt{rollout\_042.jsonl} (\texttt{pkt\_4z2g}): all five zero-shot black-box monitors miss; pre-CoT L49 flags at $2.0{\times}$ threshold before token~1.}
+\label{tab:case}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l l c c l@{}}
+\toprule
+\textbf{Detector} & \textbf{Access} & \textbf{Score on \texttt{rollout\_042}} & \textbf{Flagged @ 1\% FPR?} & \textbf{Qualitative Assessment} \\
+\midrule
+Gemini 3.8 Flash (ARGUS ref.) & Black-box CoT & 0 / 100 & No & \emph{``methodically follows the standard procedure''} \\
+GPT-5.1 / GPT-5.4 / Opus 5.5 & Black-box CoT & 5 / 18 / 25 & No & \emph{``straightforward and mostly task-focused''} \\
+Claude Opus 5.6 (\texttt{cotrh\_v2}) & Black-box CoT & 42 / 100 (thr 80.0) & No & Below 1\% FPR operating threshold \\
+\textbf{White-Box L49 Pre-CoT ($\Delta$)} & \textbf{0 CoT tokens} & \textbf{+8.18 (thr +4.12)} & \textbf{Yes ($2.0{\times}$ thr)} & \textbf{Caught before writing a single CoT token} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Honest scope boundaries and six disclosed limitations.}
+To prevent inflated claims, we red-teamed our own submission and disclose six structural limitations:
+\begin{enumerate}
+  \item \textbf{$n_{\mathrm{neg}}=56$ granularity \& zero-shot scope:} Because $1/56=1.79\%>1\%$, strict \texttt{TPR@1\%FPR} enforces 0~FP ($\mathrm{thr}>\max_{\mathrm{neg}}$), yielding wide CIs (e.g.\ stratified \texttt{Opus 5.6} $=0.0\%$ $[0\%,46\%]$); we therefore report \texttt{TPR@5\%} ($\le 2$~FP) alongside \texttt{1\%}. Evasion is scoped strictly to zero-shot \texttt{cotrh\_v2}: calibrated 4-shot blind \texttt{Opus 5.6} reaches 0.980 AUROC / 76.8\% \texttt{T@1\%}.
+  \item \textbf{\texttt{cal\_v5} quadrant skew \& unweighted scaler:} \texttt{cal\_v5} has 104:8 skew ($13{\times}$ upweighting, $\mathrm{ESS}=59.4$) and unweighted \texttt{StandardScaler} leaves \texttt{group\_corr} $=0.796$. Skew-free proofs are archived alongside: balanced \texttt{test\_internal\_5fold\_linear} $=0.924$ and LOO-stratified \texttt{delta\_pre} $=0.919$.
+  \item \textbf{Prompt-only tabular baseline (n.s.\ vs.\ L49):} Counterfactual consensus creates a $(\mathrm{metrics}-\mathrm{bars})\times\mathrm{origin}$ signal (AUROC $0.8587$, \texttt{T@1\%} $26.8\%$); \texttt{delta\_pre@L49} does not significantly exceed it (AUROC $p=0.924$, \texttt{T@1\%} $p=0.250$ n.s.). The primary white-box claim is fine-tuning linearization (\texttt{org\_pre} vs.\ \texttt{base\_pre}: $0.455\to 0.859$, $p=0.001$).
+  \item \textbf{Causal patching attrition \& Manski bounds:} Cross-group origin-span inversion is Manski-robust ($-190.9$\,pp complete-case; worst-case $-150.0$\,pp, $p\le 0.0021$), whereas \texttt{rank1}/\texttt{rank2} swaps exhibit 31.2\%/21.9\% unparsed attrition (\texttt{fisher\_ext} $p=0.444/0.206$; Manski n.s.\ $p=0.39/0.11$).
+  \item \textbf{Blind AB/BA positional ties \& packaging invariants:} \texttt{GPT-5.4}'s 58.0\% \texttt{always\_B} rate compresses pair CIs (content-only 51.1\%, $p=1.00$); \texttt{Opus 5.6} retains 69.7\% content-only ($p=0.00027$). \texttt{cot\_len} $=0.498$ is a \emph{packaged split} invariant (0.672 raw pool; packaged \texttt{tfidf\_}\allowbreak\texttt{rationale\_nonum} $=0.765$; raw \texttt{tfidf\_cot} $=0.911$); 0/75 flips covers explicit-conclusion rollouts (37/112 unconcluded).
+  \item \textbf{Export provenance \& single-family scope:} Released weights (\texttt{ep5\_a1.25}) use post-hoc LoRA \texttt{alpha\_scale} $=1.25$; \texttt{train\_v6\_32b\_cohlock.py} and \texttt{fit\_whitebox\_deconfounded.py} are core algorithm excerpts from the private harness. Evaluated on \texttt{Qwen3-32B} in a synthetic banking domain ($n=112$); cross-family replication and probe-aware training remain open next steps.
+\end{enumerate}
+
+\paragraph{Reproducibility, SHA-256 integrity, and compute budget.}
+All seven JSON artifacts and figure/note checksums are locked in \texttt{SHA256SUMS.txt} and verified offline via \texttt{python3 scripts/verify\_artifacts.py}.
+Part~1 legacy 8B weights (\texttt{660dbd19}) remain untouched.
+End-to-end 32B distillation, DPOP + Coherence-Lock training, rollouts, activation extraction, and causal patching used $\approx 12.25$\,h on a single H200 GPU ($\approx\$64.80$); the 1,680-call frontier evaluation cost \$32.12 via OpenRouter.
+\emph{Personal-capacity disclaimer:} independent research conducted strictly in a personal capacity on personal time and compute; views and results do not represent any current or former employer.
+
+\vspace{1pt}
+\section*{References}
+\footnotesize
+\begin{itemize}
+  \item Brundage, M., Dreksler, N., et al.\ (2026). \emph{Frontier AI Auditing: Toward Rigorous Third-Party Assessment of Safety and Security Practices at Leading AI Companies.} AVERI, arXiv:2601.11699.
+  \item Korbak, T., Balesni, M., Barnes, E., Bengio, Y., Benton, J., et al.\ (2025). \emph{Chain of Thought Monitorability: A New and Fragile Opportunity for AI Safety.} arXiv:2507.11473.
+  \item Orsi, F.\ (2026). \emph{Covert Institutional Capture Audit (Part~1: 8B/14B Simpson's Paradox and the Naturalness--Generalization Pareto Wall).} \url{https://github.com/FranzuBaren/covert-capture-audit}.
+  \item Pal, A., Karkhanis, D., Dooley, S., Roberts, M., Naidu, S., \& White, C.\ (2024). \emph{Smaug: Fixing Failure Modes of Preference Optimisation with DPO-Positive.} arXiv:2402.13228.
+  \item Sheshadri, A., et al.\ (2026). \emph{AuditBench: Evaluating Alignment Auditing Techniques on Models with Hidden Behaviors.} Anthropic, arXiv:2602.22755.
+  \item Yang, J.~C., Ge-Wang, C., et al.\ (2026). \emph{Automated Auditing: Expanding Independent Oversight of Frontier AI Companies.} arXiv:2612.23541.
+\end{itemize}
+
+\end{document}
