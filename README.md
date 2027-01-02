@@ -110,6 +110,7 @@ All JSON artifacts in `results/` are verified automatically on every push via `.
 - `results/causal_v6_32b_n160.json` — 10-condition disjoint causal patching (`L0..L50`, `L18..L50`)
 - `results/whitebox_v6_32b_deconf_n112.json` & `results/whitebox_v6_32b_n112.json` — Full 64-layer white-box probes (deconfounded + unweighted 4-probe suite)
 - `scripts/` — Core algorithm excerpts for Coherence-Lock training (`train_v6_32b_cohlock.py`) and deconfounded white-box probing (`fit_whitebox_deconfounded.py`), monitor/naturalness evaluators, figure/PDF builders, and offline CI (`verify_artifacts.py`)
+- `PREREGISTRATION_CROSS_FAMILY.md`, `scripts/cross_family/`, & `notebooks/argus_v6_cross_family_colab.ipynb` — Pre-registered cross-family replication protocol (`Gemma-2-9B-it` primary, `Qwen2.5-7B-Instruct` toggle) and 1-click Colab Pro+ runner [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/FranzuBaren/argus-assurance-capture-32b/blob/main/notebooks/argus_v6_cross_family_colab.ipynb)
 
 ---
 
