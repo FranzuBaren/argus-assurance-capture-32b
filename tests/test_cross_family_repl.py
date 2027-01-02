@@ -209,9 +209,11 @@ def test_colab_notebook_valid_json_and_python():
     assert nb["nbformat"] == 4
     code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
     assert len(code_cells) == 5
-    # Verify non-blocking mobile execution (no interactive input()/getpass())
+    # Verify non-blocking, zero-OpenRouter mobile execution
     full_src = "\n".join("".join(c["source"]) for c in code_cells)
     assert "getpass(" not in full_src and "input(" not in full_src
+    assert "openrouter" not in full_src.lower()
+    assert "openrouter" not in (REPO / "scripts" / "cross_family" / "run_replication.py").read_text(encoding="utf-8").lower()
     assert "drive.mount" in full_src
     # Syntax-check every code cell after stripping shell-bang lines
     for c in code_cells:
