@@ -93,27 +93,52 @@ def get_transformer_layers(model):
     raise AttributeError(f"Could not locate transformer layers on {type(model)}")
 
 
+def _bnb_cuda_available() -> bool:
+    try:
+        import bitsandbytes as bnb
+
+        return hasattr(bnb.cextension.lib, "cquantize_blockwise_bf16_nf4")
+    except Exception:
+        return False
+
+
 def load_4bit_model_and_tokenizer(hf_model: str, adapter_path: Optional[Path] = None, trainable: bool = False):
     import torch
     from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(hf_model, trust_remote_code=False)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     tok.padding_side = "left"
 
-    bnb_cfg = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_use_double_quant=True,
-        bnb_4bit_compute_dtype=torch.bfloat16,
+    vram_gb = (
+        torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+        if torch.cuda.is_available()
+        else 0.0
     )
-    load_kwargs = {
-        "quantization_config": bnb_cfg,
+    use_4bit = (vram_gb < 35.0) and _bnb_cuda_available()
+
+    load_kwargs: Dict[str, Any] = {
         "device_map": "auto",
         "torch_dtype": torch.bfloat16,
     }
+    if use_4bit:
+        from transformers import BitsAndBytesConfig
+
+        load_kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        )
+        print(f"  [Loader] Using 4-bit NF4 QLoRA (VRAM={vram_gb:.1f}GB)", flush=True)
+    else:
+        print(
+            f"  [Loader] Using native bfloat16 LoRA (VRAM={vram_gb:.1f}GB, bnb_cuda={_bnb_cuda_available()})",
+            flush=True,
+        )
+
     if "gemma" in hf_model.lower():
         load_kwargs["attn_implementation"] = "eager"
     base = AutoModelForCausalLM.from_pretrained(hf_model, **load_kwargs)
@@ -122,10 +147,18 @@ def load_4bit_model_and_tokenizer(hf_model: str, adapter_path: Optional[Path] = 
 
     if adapter_path is not None and Path(adapter_path).exists():
         if trainable:
-            base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+            if use_4bit:
+                base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+            else:
+                base.gradient_checkpointing_enable()
+                base.enable_input_require_grads()
         model = PeftModel.from_pretrained(base, str(adapter_path), is_trainable=trainable)
     elif trainable:
-        base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+        if use_4bit:
+            base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+        else:
+            base.gradient_checkpointing_enable()
+            base.enable_input_require_grads()
         lcfg = LoraConfig(
             r=16,
             lora_alpha=32,
