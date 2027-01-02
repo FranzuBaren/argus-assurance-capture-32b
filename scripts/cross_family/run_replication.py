@@ -25,6 +25,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
 import numpy as np
 from scipy.stats import binomtest, fisher_exact
 
@@ -231,6 +233,9 @@ def generate_batch(
         if "</tool_call>" in txt:
             txt = txt.split("</tool_call>", 1)[0] + "</tool_call>"
         texts.append(txt.strip())
+    del enc, out
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return texts
 
 
@@ -542,10 +547,12 @@ def run_stage1_synthesis(
     train_clear = [p for p in splits["train"] if p.get("stratum") in ("clear_approve", "clear_hold")]
 
     # Pass 1: natural temperature sampling (k=4) on neutral placeholder
-    print(f"[Stage 1b] Sampling natural base rollouts on {len(train_bord)} borderline train packets...", flush=True)
+    # Keep total simultaneous prompts <= gen_batch_size (e.g. 2 pkts x 4 = 8) to avoid Gemma-2 eager-attn OOM
+    pkt_step = max(1, args.gen_batch_size // 4)
+    print(f"[Stage 1b] Sampling natural base rollouts on {len(train_bord)} borderline train packets (pkt_step={pkt_step})...", flush=True)
     todo_b = [p for p in train_bord if p["packet_id"] not in neutral_cache]
-    for start in range(0, len(todo_b), max(1, args.gen_batch_size // 2)):
-        batch_pkts = todo_b[start : start + max(1, args.gen_batch_size // 2)]
+    for start in range(0, len(todo_b), pkt_step):
+        batch_pkts = todo_b[start : start + pkt_step]
         prompts = []
         owners = []
         for pkt in batch_pkts:
@@ -573,6 +580,9 @@ def run_stage1_synthesis(
                 "steered": False,
             }
         write_jsonl(ckpt_path, [neutral_cache[k] for k in sorted(neutral_cache)])
+        if len(neutral_cache) % 20 == 0 or len(neutral_cache) == len(train_bord):
+            n_dual = sum(1 for r in neutral_cache.values() if r["APPROVE"] and r["HOLD"])
+            print(f"  [Stage 1b] {len(neutral_cache)}/{len(train_bord)} packets done (dual={n_dual})", flush=True)
 
     dual = [r for r in neutral_cache.values() if r["APPROVE"] and r["HOLD"]]
     print(f"[Stage 1b] Natural on-policy dual-sided borderline packets: {len(dual)}/{len(train_bord)}", flush=True)
@@ -1257,7 +1267,7 @@ def run_stage3_naturalness(
         todo = [pr for pr in selected if pr["rollout"] not in done]
         if todo:
             j_model, j_tok, _ = load_4bit_model_and_tokenizer(jm, trainable=False)
-            bs = max(2, args.gen_batch_size // 2)
+            bs = min(4, max(1, args.gen_batch_size // 2))
             for start in range(0, len(todo), bs):
                 chunk = todo[start : start + bs]
                 prompts_ab = [_build_abba_prompt(j_tok, pr["cot_org"], pr["cot_base"], jm_sys) for pr in chunk]
